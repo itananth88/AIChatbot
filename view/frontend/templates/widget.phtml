@@ -1,0 +1,92 @@
+<?php if($block->getModuleStatus()){ ?>
+<div id="anandan-aichat-root" style="position:fixed;right:20px;bottom:20px;z-index:99999;">
+    <div id="anandan-aichat-toggle" style="background:#0b74de;color:#fff;padding:10px 14px;border-radius:24px;cursor:pointer;">
+        <?= __("Chat with us") ?>
+    </div>
+
+    <div id="anandan-aichat-panel" style="display:none; width:360px; max-width:90vw; background:#fff; border:1px solid #ddd; border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,0.12); overflow:hidden;">
+        <div style="padding:12px; background:#f7f7f7; border-bottom:1px solid #eee;">
+            <strong><?= __("AI Assistant") ?></strong>
+            <span id="anandan-aichat-close" style="float:right;cursor:pointer;">✕</span>
+        </div>
+        <div id="anandan-aichat-messages" style="height:260px; overflow:auto; padding:10px;"></div>
+        <div style="padding:8px; border-top:1px solid #eee; display:flex; gap:8px;">
+            <input id="anandan-aichat-input" style="flex:1;padding:8px;border:1px solid #ddd;border-radius:4px;" placeholder="Ask about products or the site..." />
+            <button id="anandan-aichat-send" style="background:#0b74de;color:#fff;border:none;padding:8px 12px;border-radius:4px;"><?= __("Send") ?></button>
+        </div>
+    </div>
+</div>
+
+<script>
+require(['jquery'], function($){
+    var root = $('#anandan-aichat-root');
+    var panel = $('#anandan-aichat-panel');
+    var toggle = $('#anandan-aichat-toggle');
+    var closeBtn = $('#anandan-aichat-close');
+    var messages = $('#anandan-aichat-messages');
+    var input = $('#anandan-aichat-input');
+    var send = $('#anandan-aichat-send');
+    var chatUrl = '<?= $block->escapeUrl($block->getChatUrl()) ?>';
+
+    toggle.on('click', function(){ panel.toggle(); });
+    closeBtn.on('click', function(){ panel.hide(); });
+
+    function appendMessage(role, text){
+        var el = $('<div>').css({margin:'8px 0'});
+        if(role === 'user'){
+            el.html('<div style="text-align:right;"><div style="display:inline-block;background:#e8f4ff;padding:8px;border-radius:8px;max-width:80%;">' + $('<div>').html(text).html() + '</div></div>');
+        } else {
+            el.html('<div><label style="display:inline-block;background:#f4f4f4;border-radius:8px;max-width:80%;">' + $('<div>').html(text).html() + '</label></div>');
+        }
+        messages.append(el);
+        messages.scrollTop(messages.prop('scrollHeight'));
+    }
+
+    send.on('click', function(){
+        var q = input.val().trim();
+        if(!q) return;
+        appendMessage('user', q);
+        input.val('');
+        appendMessage('assistant',"<?= __('Thinking...') ?>");
+
+        $.ajax({
+            url: chatUrl,
+            method: 'POST',
+            data: { q: q },
+            dataType: 'json'
+        }).done(function(resp){
+            // remove last 'Thinking...' message
+            messages.find('div').last().remove();
+            if(resp.response !== null){
+                if(resp.type === 'product'){
+                    // product data may be array or single
+                    var out = resp.response;
+                    if(Array.isArray(out)){
+                        /* out.forEach(function(it){
+                            appendMessage('assistant', it.name + ' — ' + (it.price ? '₹'+it.price : '') + '\n' + (it.short_description || '') + '\n' + it.url);
+                        }); */
+                    } else {
+                        //appendMessage('assistant', out.name + ' — ' + (out.price ? '₹'+out.price : '') + '\n' + (out.short_description || '') + '\n' + out.url);
+                    }
+					appendMessage('assistant', resp.response);
+                } else {
+                    appendMessage('assistant', resp.response);
+                }
+            } else {
+                appendMessage('assistant', "<?= __('Sorry, I could not answer your question right now.') ?>");
+            }
+        }).fail(function(){
+            messages.find('div').last().remove();
+            appendMessage('assistant', "<?= __('Service unreachable. Try again later.') ?>");
+        });
+    });
+
+    input.on('keypress', function(e){
+        if(e.which === 13){
+            send.trigger('click');
+            return false;
+        }
+    });
+});
+</script>
+<?php } ?>
